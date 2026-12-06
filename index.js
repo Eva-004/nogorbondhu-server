@@ -5,6 +5,7 @@ const nodemailer = require("nodemailer");
 const multer = require("multer");
 const http = require("http");
 const initSocket = require("./socket");
+const commentRoutes = require("./comment");
 require("dotenv").config();
 
 const app = express();
@@ -100,6 +101,7 @@ async function run() {
     // Connect the client to the server	(optional starting in v4.7)
     await client.connect();
     const db = client.db("nogorbondhu");
+    app.use("/comments", commentRoutes(db));
     const departmentCollection = db.collection('departments');
     const authorityCollection = db.collection('authorities');
     const rolesCollection = db.collection('roles');
@@ -108,11 +110,14 @@ async function run() {
     const userCollection = db.collection('user');
     const notificationCollection = db.collection("notifications");
     const reportSupportCollection = db.collection("reportSupport");
+    const commentsCollection = db.collection("comments");
 
     await reportSupportCollection.createIndex(
       { reportId: 1, userId: 1 },
       { unique: true }
     );
+
+    await commentsCollection.createIndex({ reportId: 1, createdAt: -1 });
 
     app.get("/users", async (req, res) => {
       const result = await userCollection.find({}).toArray();
