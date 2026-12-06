@@ -107,6 +107,12 @@ async function run() {
     const reportCollection = db.collection('reports');
     const userCollection = db.collection('user');
     const notificationCollection = db.collection("notifications");
+    const reportSupportCollection = db.collection("reportSupport");
+
+    await reportSupportCollection.createIndex(
+      { reportId: 1, userId: 1 },
+      { unique: true }
+    );
 
     app.get("/users", async (req, res) => {
       const result = await userCollection.find({}).toArray();
@@ -472,7 +478,7 @@ const PORT = process.env.PORT || 5000;
 
 const server = http.createServer(app);
 
-initSocket(server);
+initSocket(server, client.db("nogorbondhu"));
 
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
