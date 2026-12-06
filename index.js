@@ -3,6 +3,8 @@ const cors = require("cors");
 const crypto = require("crypto");
 const nodemailer = require("nodemailer");
 const multer = require("multer");
+const http = require("http");
+const initSocket = require("./socket");
 require("dotenv").config();
 
 const app = express();
@@ -27,6 +29,9 @@ const transporter = nodemailer.createTransport({
     pass: process.env.EMAIL_PASS,
   },
 });
+transporter.verify()
+  .then(() => console.log("Email server is ready!"))
+  .catch((error) => console.error("Email verification failed:", error));
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -94,9 +99,6 @@ async function run() {
   try {
     // Connect the client to the server	(optional starting in v4.7)
     await client.connect();
-
-    await transporter.verify();
-    console.log("Email server is ready!");
     const db = client.db("nogorbondhu");
     const departmentCollection = db.collection('departments');
     const authorityCollection = db.collection('authorities');
@@ -468,6 +470,10 @@ app.get("/", (req, res) => {
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
+const server = http.createServer(app);
+
+initSocket(server);
+
+server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
