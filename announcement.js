@@ -2,10 +2,119 @@
 const express = require("express");
 const { ObjectId } = require("mongodb");
 
-const announcementRoutes = (db) => {
+const announcementRoutes = (db, transporter, userCollection) => {
   const router = express.Router();
-
   const announcementCollection = db.collection("announcements");
+
+  const normalize = (value) =>
+    String(value || "").trim().toLowerCase();
+
+  // Match user location with announcement target
+  const matchesAnnouncement = (user, announcement) => {
+    if (announcement.targetLevel === "nationwide") {
+      return true;
+    }
+
+    const userLocations = String(user.location || "")
+      .split(",")
+      .map(normalize)
+      .filter(Boolean);
+
+    if (!userLocations.length) return false;
+
+    if (announcement.targetLevel === "area") {
+      const areas = String(announcement.area || "")
+        .split(",")
+        .map(normalize)
+        .filter(Boolean);
+
+      return (
+        areas.length > 0 &&
+        areas.every((area) => userLocations.includes(area))
+      );
+    }
+
+    const targetLocation = normalize(
+      announcement[announcement.targetLevel]
+    );
+
+    return targetLocation && userLocations.includes(targetLocation);
+  };
+
+  // Send announcement emails
+  const sendAnnouncementEmails = async (announcement) => {
+    try {
+      if (!announcement.isPublished) return;
+
+      const users = await userCollection
+        .find({
+          email: { $exists: true, $ne: "" },
+        })
+        .toArray();
+
+      const matchedUsers = users.filter(
+        (user) =>
+          user.email &&
+          matchesAnnouncement(user, announcement)
+      );
+
+      const location =
+        announcement.targetLevel === "nationwide"
+          ? "Nationwide"
+          : [
+              announcement.area,
+              announcement.upazila,
+              announcement.district,
+              announcement.division,
+            ]
+              .filter(Boolean)
+              .join(", ");
+
+      const results = await Promise.allSettled(
+        matchedUsers.map((user) =>
+          transporter.sendMail({
+            from: `"NagarBondhu" <${process.env.EMAIL_USER}>`,
+            to: user.email,
+            subject: `NagarBondhu - ${announcement.title}`,
+            text: `
+Hello,
+
+${announcement.title}
+
+${announcement.description}
+
+Priority: ${announcement.priority}
+Location: ${location}
+
+Regards,
+NagarBondhu Team
+            `,
+          })
+        )
+      );
+
+      const sent = results.filter(
+        (result) => result.status === "fulfilled"
+      ).length;
+
+      const failed = results.length - sent;
+
+      console.log(
+        `Announcement emails: ${sent} sent, ${failed} failed`
+      );
+
+      results.forEach((result, index) => {
+        if (result.status === "rejected") {
+          console.error(
+            `Email failed for ${matchedUsers[index].email}:`,
+            result.reason
+          );
+        }
+      });
+    } catch (error) {
+      console.error("Announcement email process failed:", error);
+    }
+  };
 
   // Get all announcements
   router.get("/", async (req, res) => {
@@ -17,6 +126,8 @@ const announcementRoutes = (db) => {
 
       res.status(200).send(announcements);
     } catch (error) {
+      console.error("Fetch announcements error:", error);
+
       res.status(500).send({
         message: "Failed to fetch announcements",
       });
@@ -33,7 +144,6 @@ const announcementRoutes = (db) => {
         priority,
         targetLevel,
         area,
-        locality,
         upazila,
         district,
         division,
@@ -50,7 +160,6 @@ const announcementRoutes = (db) => {
 
       const locationFields = {
         area,
-        locality,
         upazila,
         district,
         division,
@@ -58,7 +167,6 @@ const announcementRoutes = (db) => {
 
       const locationOrder = [
         "area",
-        "locality",
         "upazila",
         "district",
         "division",
@@ -121,11 +229,16 @@ const announcementRoutes = (db) => {
 
       const result = await announcementCollection.insertOne(announcement);
 
+      // Email failure must not affect announcement creation
+      await sendAnnouncementEmails(announcement);
+
       res.status(201).send({
         message: "Announcement created successfully",
         insertedId: result.insertedId,
       });
     } catch (error) {
+      console.error("Create announcement error:", error);
+
       res.status(500).send({
         message: "Failed to create announcement",
       });
@@ -150,7 +263,6 @@ const announcementRoutes = (db) => {
         "priority",
         "targetLevel",
         "area",
-        "locality",
         "upazila",
         "district",
         "division",
@@ -198,6 +310,8 @@ const announcementRoutes = (db) => {
         message: "Announcement updated successfully",
       });
     } catch (error) {
+      console.error("Update announcement error:", error);
+
       res.status(500).send({
         message: "Failed to update announcement",
       });
@@ -229,6 +343,8 @@ const announcementRoutes = (db) => {
         message: "Announcement deleted successfully",
       });
     } catch (error) {
+      console.error("Delete announcement error:", error);
+
       res.status(500).send({
         message: "Failed to delete announcement",
       });

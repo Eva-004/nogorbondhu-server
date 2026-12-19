@@ -105,8 +105,6 @@ async function run() {
     // Connect the client to the server	(optional starting in v4.7)
     await client.connect();
     const db = client.db("nogorbondhu");
-    app.use("/comments", commentRoutes(db));
-    app.use("/announcements", announcementRoutes(db));
     const departmentCollection = db.collection('departments');
     const authorityCollection = db.collection('authorities');
     const rolesCollection = db.collection('roles');
@@ -116,7 +114,12 @@ async function run() {
     const notificationCollection = db.collection("notifications");
     const reportSupportCollection = db.collection("reportSupport");
     const commentsCollection = db.collection("comments");
-
+    app.use("/comments", commentRoutes(db));
+    app.use(
+      "/announcements",
+      announcementRoutes(db, transporter, userCollection)
+    );
+    
     await reportSupportCollection.createIndex(
       { reportId: 1, userId: 1 },
       { unique: true }
