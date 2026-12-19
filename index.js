@@ -3,9 +3,13 @@ const cors = require("cors");
 const crypto = require("crypto");
 const nodemailer = require("nodemailer");
 const multer = require("multer");
+// for local
+
 const http = require("http");
 const initSocket = require("./socket");
+
 const commentRoutes = require("./comment");
+const announcementRoutes = require("./announcement");
 require("dotenv").config();
 
 const app = express();
@@ -102,6 +106,7 @@ async function run() {
     await client.connect();
     const db = client.db("nogorbondhu");
     app.use("/comments", commentRoutes(db));
+    app.use("/announcements", announcementRoutes(db));
     const departmentCollection = db.collection('departments');
     const authorityCollection = db.collection('authorities');
     const rolesCollection = db.collection('roles');
@@ -473,8 +478,9 @@ async function run() {
     // await client.close();
   }
 }
-run().catch(console.dir);
+//for local
 
+run().catch(console.dir);
 app.get("/", (req, res) => {
   res.send("NagarBondhu Server is running");
 });
@@ -488,3 +494,33 @@ initSocket(server, client.db("nogorbondhu"));
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
+
+
+//for deployment
+
+// app.get("/", (req, res) => {
+//   res.send("NagarBondhu Server is running");
+// });
+
+// let initialization;
+
+// const initialize = () => {
+//   if (!initialization) {
+//     initialization = run();
+//   }
+
+//   return initialization;
+// };
+
+// module.exports = async (req, res) => {
+//   try {
+//     await initialize();
+//     app(req, res);
+//   } catch (error) {
+//     console.error("Server initialization failed:", error);
+
+//     res.status(500).json({
+//       message: "Server initialization failed",
+//     });
+//   }
+// };

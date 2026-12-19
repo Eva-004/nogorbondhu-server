@@ -8,7 +8,8 @@ const initSocket = (server, db) => {
 
     const io = new Server(server, {
         cors: {
-            origin: "http://localhost:3000",
+            origin: "https://nogorbondhu.vercel.app",
+            // origin: "http://localhost:3000",
             methods: ["GET", "POST"],
         },
     });
